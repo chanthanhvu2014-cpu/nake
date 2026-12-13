@@ -1,0 +1,128 @@
+<!-- ... existing code ... -->
+    .bonus-badge {
+      animation: pulseSoft 1.2s ease-in-out infinite;
+    }
+
+    /* Man hinh chon thiet bi truoc khi vao tran */
+    .device-card {
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .device-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .device-card.is-selected-phone {
+      border-color: rgba(56, 189, 248, 0.85);
+      background: rgba(14, 165, 233, 0.16);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.22);
+    }
+
+    .device-card.is-selected-pc {
+      border-color: rgba(16, 185, 129, 0.85);
+      background: rgba(16, 185, 129, 0.16);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
+    }
+  </style>
+</head>
+<body class="arena-backdrop min-h-screen w-full flex flex-col justify-between p-2 sm:p-4">
+  <!-- Modal chon may truoc khi vao game: 1 nguoi choi tren DT, 1 nguoi choi tren PC -->
+  <div id="deviceSetupModal" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
+    <div class="glass-panel w-full max-w-3xl p-4 sm:p-6 border border-slate-700/80 shadow-2xl my-auto">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-800">
+        <div>
+          <span class="inline-block text-[11px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 mb-1">
+            Thiet lap truoc khi vao tran
+          </span>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-white">CHON MAY CHO 2 NGUOI CHOI</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Xac nhan 1 nguoi choi dung <span class="text-sky-300 font-semibold">Dien thoai</span> va 1 nguoi choi dung <span class="text-emerald-300 font-semibold">PC</span> truoc khi bat dau.
+          </p>
+        </div>
+        <button id="swapDevicesBtn" type="button" class="ctrl-btn self-start sm:self-center px-3 py-2 text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70">
+          ⇄ Doi vai DT / PC
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 mt-4">
+        <div id="phoneRoleBox" class="device-card glass-panel p-4 border-2 border-sky-400/50 bg-sky-500/10 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-3.5 h-3.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+                <span class="font-display font-bold text-base text-sky-300">NGUOI CHOI DIEN THOAI</span>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">CAM UNG / NUOT</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">Dành cho người điều khiển trên màn hình cảm ứng.</p>
+          </div>
+          <div class="pt-2 border-t border-slate-700/70">
+            <div class="text-[11px] text-slate-400 mb-1.5">Gan vao ran:</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-role="phone" data-snake="1" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 1 (Xanh ngoc)</button>
+              <button type="button" data-role="phone" data-snake="2" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 2 (Xanh duong)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="pcRoleBox" class="device-card glass-panel p-4 border-2 border-emerald-400/50 bg-emerald-500/10 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#10b981]"></span>
+                <span class="font-display font-bold text-base text-emerald-300">NGUOI CHOI PC</span>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200">BAN PHIM</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">Dành cho người điều khiển trên máy tính bằng phím <kbd class="px-1.5 py-0.5 text-[11px] bg-slate-800 rounded text-white">W A S D</kbd> hoặc <kbd class="px-1.5 py-0.5 text-[11px] bg-slate-800 rounded text-white">↑ ↓ ← →</kbd>.</p>
+          </div>
+          <div class="pt-2 border-t border-slate-700/70">
+            <div class="text-[11px] text-slate-400 mb-1.5">Gan vao ran:</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-role="pc" data-snake="1" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 1 (Xanh ngoc)</button>
+              <button type="button" data-role="pc" data-snake="2" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 2 (Xanh duong)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div id="setupSummaryText" class="text-xs sm:text-sm text-slate-200">Dang chon: <strong class="text-sky-300">Dien thoai → Ran 2</strong> | <strong class="text-emerald-300">PC → Ran 1</strong></div>
+        <button id="startMatchBtn" type="button" class="ctrl-btn w-full sm:w-auto px-5 py-2.5 text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20">Vao tran ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ... existing code ... -->
+  <script>
+    // Cau hinh thiet bi cho 2 nguoi choi
+    const deviceConfig = {
+      p1Device: 'pc',
+      p2Device: 'phone',
+      setupConfirmed: false
+    };
+
+    function getPhonePlayerId() {
+      if (deviceConfig.p1Device === 'phone') return 1;
+      if (deviceConfig.p2Device === 'phone') return 2;
+      return 2;
+    }
+
+    function assignDeviceToSnake(deviceType, targetSnakeNum) {
+      if (deviceType === 'phone') {
+        deviceConfig.p1Device = targetSnakeNum === 1 ? 'phone' : 'pc';
+        deviceConfig.p2Device = targetSnakeNum === 2 ? 'phone' : 'pc';
+      } else {
+        deviceConfig.p1Device = targetSnakeNum === 1 ? 'pc' : 'phone';
+        deviceConfig.p2Device = targetSnakeNum === 2 ? 'pc' : 'phone';
+      }
+    }
+
+    function swapDevices() {
+      const temp = deviceConfig.p1Device;
+      deviceConfig.p1Device = deviceConfig.p2Device;
+      deviceConfig.p2Device = temp;
+    }
+  </script>
+</body>
+</html>
