@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <link rel="icon" href="data:,">
   <title>Ran San Moi 2 nguoi</title>
-  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
@@ -232,9 +231,44 @@
       c.on('close',()=>{ document.getElementById('status').textContent='MẤT KẾT NỐI'; });
     }
 
-    function createRoom() {
+    function loadPeerJs() {
+      if (window.Peer) return Promise.resolve();
+      const sources = [
+        'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
+        'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'
+      ];
+      return new Promise((resolve, reject) => {
+        const tryNext = () => {
+          if (window.Peer) return resolve();
+          const source = sources.shift();
+          if (!source) return reject(new Error('Không tải được thư viện kết nối. Hãy thử mở lại trang.'));
+          const script = document.createElement('script');
+          script.src = source;
+          script.onload = () => window.Peer ? resolve() : tryNext();
+          script.onerror = tryNext;
+          document.head.appendChild(script);
+        };
+        tryNext();
+      });
+    }
+
+    async function createRoom() {
       role='host';
+      const createBtn=document.getElementById('createBtn');
+      createBtn.disabled=true;
+      document.getElementById('lobbyText').textContent='Đang kết nối dịch vụ phòng...';
+      try {
+        await loadPeerJs();
+      } catch (error) {
+        createBtn.disabled=false;
+        document.getElementById('lobbyText').textContent=error.message;
+        return;
+      }
       peer=new Peer();
+      peer.on('error',error=>{
+        createBtn.disabled=false;
+        document.getElementById('lobbyText').textContent=`Không tạo được phòng: ${error.message}`;
+      });
       peer.on('open',id=>{
         const url=new URL(location.href); url.searchParams.set('room',id);
         const link=url.toString();
@@ -248,11 +282,20 @@
       peer.on('connection',setupConnection);
     }
 
-    function joinRoom(id) {
+    async function joinRoom(id) {
       role='guest';
+      try {
+        await loadPeerJs();
+      } catch (error) {
+        document.getElementById('lobbyText').textContent=error.message;
+        return;
+      }
       peer=new Peer();
       peer.on('open',()=>{
         setupConnection(peer.connect(id,{reliable:true}));
+      });
+      peer.on('error',error=>{
+        document.getElementById('lobbyText').textContent=`Không vào được phòng: ${error.message}`;
       });
     }
 
