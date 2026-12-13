@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <link rel="icon" href="data:,">
   <title>Ran San Moi 2 nguoi</title>
   <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <style>
@@ -250,7 +251,9 @@
     function joinRoom(id) {
       role='guest';
       peer=new Peer();
-      peer.on('open',()=>setupConnection(peer.connect(id,{reliable:true}));
+      peer.on('open',()=>{
+        setupConnection(peer.connect(id,{reliable:true}));
+      });
     }
 
     document.getElementById('createBtn').onclick=createRoom;
