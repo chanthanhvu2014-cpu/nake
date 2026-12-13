@@ -1,128 +1,282 @@
-<!-- ... existing code ... -->
-    .bonus-badge {
-      animation: pulseSoft 1.2s ease-in-out infinite;
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Ran San Moi 2 nguoi</title>
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0; min-height: 100vh; overflow: hidden;
+      font-family: Inter, system-ui, sans-serif; color: #e5eef9;
+      background: radial-gradient(circle at 20% 10%, #123c33, transparent 38%), #050811;
     }
-
-    /* Man hinh chon thiet bi truoc khi vao tran */
-    .device-card {
-      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    .app { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; padding: 10px; gap: 8px; }
+    .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+    .card { border: 1px solid #26364b; background: rgba(15,23,42,.88); border-radius: 14px; padding: 10px 12px; }
+    .p1 { border-left: 4px solid #34d399; } .p2 { border-right: 4px solid #38bdf8; text-align: right; }
+    .name { font-weight: 800; letter-spacing: .05em; }
+    .score { font-size: 30px; font-weight: 900; line-height: 1; }
+    .p1 .score { color: #34d399; } .p2 .score { color: #38bdf8; }
+    #status { color: #fcd34d; font-weight: 800; text-align: center; }
+    .arena { min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+    #canvas { width: min(82vw, calc(100vh - 180px)); height: min(82vw, calc(100vh - 180px)); max-width: 680px; max-height: 680px; border-radius: 16px; border: 2px solid #26364b; background: #09101d; touch-action: none; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 5px; }
+    .dpad button { border: 1px solid #475569; border-radius: 12px; background: #1e293b; color: white; font-size: 20px; touch-action: manipulation; }
+    .dpad button:active { transform: scale(.92); background: #334155; }
+    .controls { display: flex; justify-content: space-between; gap: 12px; }
+    .control-wrap { display: none; flex-direction: column; align-items: center; gap: 5px; }
+    .control-wrap span { font-size: 12px; font-weight: 800; }
+    .show-control { display: flex; }
+    #lobby {
+      position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+      background: rgba(2,6,23,.92); padding: 16px;
     }
-
-    .device-card:hover {
-      transform: translateY(-2px);
+    #lobby.hide { display: none; }
+    .lobby-card { width: min(440px, 100%); text-align: center; border: 1px solid #334155; background: #0f172a; border-radius: 18px; padding: 20px; }
+    h1 { margin: 0 0 8px; } .muted { color: #94a3b8; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .actions button, .copy {
+      flex: 1; min-height: 44px; border: 0; border-radius: 10px; font-weight: 800; cursor: pointer;
     }
-
-    .device-card.is-selected-phone {
-      border-color: rgba(56, 189, 248, 0.85);
-      background: rgba(14, 165, 233, 0.16);
-      box-shadow: 0 0 24px rgba(56, 189, 248, 0.22);
-    }
-
-    .device-card.is-selected-pc {
-      border-color: rgba(16, 185, 129, 0.85);
-      background: rgba(16, 185, 129, 0.16);
-      box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
+    #createBtn { background: #34d399; color: #052e16; } #copyBtn { background: #38bdf8; color: #082f49; }
+    #roomLink { width: 100%; margin-top: 12px; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #020617; color: #cbd5e1; }
+    @media (max-width: 700px) {
+      .top { grid-template-columns: 1fr 1fr; } #status { grid-column: 1 / -1; grid-row: 1; }
+      .p1, .p2 { grid-row: 2; } .app { padding: 6px; } #canvas { width: min(96vw, calc(100vh - 220px)); height: min(96vw, calc(100vh - 220px)); }
     }
   </style>
 </head>
-<body class="arena-backdrop min-h-screen w-full flex flex-col justify-between p-2 sm:p-4">
-  <!-- Modal chon may truoc khi vao game: 1 nguoi choi tren DT, 1 nguoi choi tren PC -->
-  <div id="deviceSetupModal" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
-    <div class="glass-panel w-full max-w-3xl p-4 sm:p-6 border border-slate-700/80 shadow-2xl my-auto">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-800">
-        <div>
-          <span class="inline-block text-[11px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 mb-1">
-            Thiet lap truoc khi vao tran
-          </span>
-          <h2 class="font-display text-xl sm:text-2xl font-bold text-white">CHON MAY CHO 2 NGUOI CHOI</h2>
-          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Xac nhan 1 nguoi choi dung <span class="text-sky-300 font-semibold">Dien thoai</span> va 1 nguoi choi dung <span class="text-emerald-300 font-semibold">PC</span> truoc khi bat dau.
-          </p>
-        </div>
-        <button id="swapDevicesBtn" type="button" class="ctrl-btn self-start sm:self-center px-3 py-2 text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70">
-          ⇄ Doi vai DT / PC
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 mt-4">
-        <div id="phoneRoleBox" class="device-card glass-panel p-4 border-2 border-sky-400/50 bg-sky-500/10 flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-3.5 h-3.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
-                <span class="font-display font-bold text-base text-sky-300">NGUOI CHOI DIEN THOAI</span>
-              </div>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">CAM UNG / NUOT</span>
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">Dành cho người điều khiển trên màn hình cảm ứng.</p>
-          </div>
-          <div class="pt-2 border-t border-slate-700/70">
-            <div class="text-[11px] text-slate-400 mb-1.5">Gan vao ran:</div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-role="phone" data-snake="1" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 1 (Xanh ngoc)</button>
-              <button type="button" data-role="phone" data-snake="2" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 2 (Xanh duong)</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="pcRoleBox" class="device-card glass-panel p-4 border-2 border-emerald-400/50 bg-emerald-500/10 flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#10b981]"></span>
-                <span class="font-display font-bold text-base text-emerald-300">NGUOI CHOI PC</span>
-              </div>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200">BAN PHIM</span>
-            </div>
-            <p class="text-xs text-slate-300 leading-relaxed">Dành cho người điều khiển trên máy tính bằng phím <kbd class="px-1.5 py-0.5 text-[11px] bg-slate-800 rounded text-white">W A S D</kbd> hoặc <kbd class="px-1.5 py-0.5 text-[11px] bg-slate-800 rounded text-white">↑ ↓ ← →</kbd>.</p>
-          </div>
-          <div class="pt-2 border-t border-slate-700/70">
-            <div class="text-[11px] text-slate-400 mb-1.5">Gan vao ran:</div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-role="pc" data-snake="1" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 1 (Xanh ngoc)</button>
-              <button type="button" data-role="pc" data-snake="2" class="role-snake-btn ctrl-btn py-2 px-2.5 text-xs border border-slate-700 bg-slate-900/80 text-slate-300">Ran 2 (Xanh duong)</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="mt-4 p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div id="setupSummaryText" class="text-xs sm:text-sm text-slate-200">Dang chon: <strong class="text-sky-300">Dien thoai → Ran 2</strong> | <strong class="text-emerald-300">PC → Ran 1</strong></div>
-        <button id="startMatchBtn" type="button" class="ctrl-btn w-full sm:w-auto px-5 py-2.5 text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20">Vao tran ngay</button>
+<body>
+  <div id="lobby">
+    <div class="lobby-card">
+      <h1>Rắn săn mồi 2 người</h1>
+      <p id="lobbyText" class="muted">Tạo phòng, gửi link cho người thứ hai.</p>
+      <input id="roomLink" readonly hidden>
+      <div class="actions">
+        <button id="createBtn">Tạo phòng</button>
+        <button id="copyBtn" hidden>Sao chép link</button>
       </div>
     </div>
   </div>
 
-  <!-- ... existing code ... -->
+  <div class="app">
+    <header class="top">
+      <div class="card p1"><div class="name">NGƯỜI CHƠI 1 • Xanh ngọc</div><div id="score1" class="score">0</div></div>
+      <div id="status" class="card">ĐANG CHỜ NGƯỜI CHƠI 2...</div>
+      <div class="card p2"><div class="name">NGƯỜI CHƠI 2 • Xanh dương</div><div id="score2" class="score">0</div></div>
+    </header>
+    <main class="arena"><canvas id="canvas"></canvas></main>
+    <footer class="controls">
+      <div id="p1Controls" class="control-wrap">
+        <span>Rắn 1 • WASD</span>
+        <div class="dpad">
+          <div></div><button data-player="1" data-dir="UP">▲</button><div></div>
+          <button data-player="1" data-dir="LEFT">◀</button><button data-player="1" data-dir="DOWN">▼</button><button data-player="1" data-dir="RIGHT">▶</button>
+        </div>
+      </div>
+      <div id="p2Controls" class="control-wrap">
+        <span>Rắn 2 • Mũi tên</span>
+        <div class="dpad">
+          <div></div><button data-player="2" data-dir="UP">▲</button><div></div>
+          <button data-player="2" data-dir="LEFT">◀</button><button data-player="2" data-dir="DOWN">▼</button><button data-player="2" data-dir="RIGHT">▶</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
   <script>
-    // Cau hinh thiet bi cho 2 nguoi choi
-    const deviceConfig = {
-      p1Device: 'pc',
-      p2Device: 'phone',
-      setupConfirmed: false
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const size = 24;
+    let role = null;
+    let peer = null;
+    let conn = null;
+    let lastTick = 0;
+
+    const state = {
+      started: false,
+      gameOver: false,
+      winner: null,
+      food: { x: 12, y: 12 },
+      p1: { segments: [{x:5,y:10},{x:4,y:10},{x:3,y:10}], dir:'RIGHT', next:null, score:0, alive:true },
+      p2: { segments: [{x:18,y:14},{x:19,y:14},{x:20,y:14}], dir:'LEFT', next:null, score:0, alive:true }
     };
 
-    function getPhonePlayerId() {
-      if (deviceConfig.p1Device === 'phone') return 1;
-      if (deviceConfig.p2Device === 'phone') return 2;
-      return 2;
+    const dirs = {UP:{x:0,y:-1},DOWN:{x:0,y:1},LEFT:{x:-1,y:0},RIGHT:{x:1,y:0}};
+    const opposite = {UP:'DOWN',DOWN:'UP',LEFT:'RIGHT',RIGHT:'LEFT'};
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function assignDeviceToSnake(deviceType, targetSnakeNum) {
-      if (deviceType === 'phone') {
-        deviceConfig.p1Device = targetSnakeNum === 1 ? 'phone' : 'pc';
-        deviceConfig.p2Device = targetSnakeNum === 2 ? 'phone' : 'pc';
-      } else {
-        deviceConfig.p1Device = targetSnakeNum === 1 ? 'pc' : 'phone';
-        deviceConfig.p2Device = targetSnakeNum === 2 ? 'pc' : 'phone';
+    function randomFood() {
+      const free = [];
+      for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+        if (!state.p1.segments.some(s=>s.x===x&&s.y===y) && !state.p2.segments.some(s=>s.x===x&&s.y===y)) free.push({x,y});
       }
+      state.food = free[Math.floor(Math.random()*free.length)] || {x:12,y:12};
     }
 
-    function swapDevices() {
-      const temp = deviceConfig.p1Device;
-      deviceConfig.p1Device = deviceConfig.p2Device;
-      deviceConfig.p2Device = temp;
+    function setDirection(player, dir) {
+      if (!dirs[dir] || state.gameOver) return;
+      const p = player === 1 ? state.p1 : state.p2;
+      if (!p.alive) return;
+      const planned = p.next || p.dir;
+      if (dir === planned || opposite[planned] === dir) return;
+      p.next = dir;
+      if (role === 'guest' && conn?.open) conn.send({type:'direction',player,dir});
     }
+
+    function move(p, player) {
+      if (!p.alive) return null;
+      if (p.next) { p.dir = p.next; p.next = null; }
+      const v = dirs[p.dir], head = p.segments[0];
+      return {x:head.x+v.x,y:head.y+v.y};
+    }
+
+    function occupied(pos, p, grow) {
+      return p.segments.some((s,i)=> !(i===p.segments.length-1 && !grow) && s.x===pos.x && s.y===pos.y);
+    }
+
+    function tick() {
+      if (!state.started || state.gameOver) return;
+      const n1 = move(state.p1,1), n2 = move(state.p2,2);
+      if (!n1 && !n2) return;
+      const e1 = n1 && n1.x===state.food.x && n1.y===state.food.y;
+      const e2 = n2 && n2.x===state.food.x && n2.y===state.food.y;
+      let d1=false,d2=false;
+
+      if (n1 && (n1.x<0||n1.y<0||n1.x>=size||n1.y>=size||occupied(n1,state.p1,e1))) d1=true;
+      if (n2 && (n2.x<0||n2.y<0||n2.x>=size||n2.y>=size||occupied(n2,state.p2,e2))) d2=true;
+      if (n1 && n2 && n1.x===n2.x && n1.y===n2.y) d1=d2=true;
+      if (n1 && occupied(n1,state.p2,e2)) d1=true;
+      if (n2 && occupied(n2,state.p1,e1)) d2=true;
+
+      if (!d1) { state.p1.segments.unshift(n1); if (!e1) state.p1.segments.pop(); else state.p1.score++; }
+      if (!d2) { state.p2.segments.unshift(n2); if (!e2) state.p2.segments.pop(); else state.p2.score++; }
+      if (e1 || e2) randomFood();
+      state.p1.alive=!d1; state.p2.alive=!d2;
+
+      if (d1 || d2) {
+        state.gameOver=true;
+        state.winner=d1&&d2 ? (state.p1.score>state.p2.score?1:state.p2.score>state.p1.score?2:0) : d1?2:1;
+        document.getElementById('status').textContent=state.winner===0?'HÒA!':`NGƯỜI CHƠI ${state.winner} THẮNG!`;
+      }
+      broadcast();
+    }
+
+    function drawRounded(x,y,w,h,r) {
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+    }
+
+    function render() {
+      const w=canvas.clientWidth,h=canvas.clientHeight,c=w/size;
+      ctx.clearRect(0,0,w,h);
+      for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+        ctx.fillStyle=(x+y)%2?'#0c1426':'#09101d'; ctx.fillRect(x*c,y*c,c+.4,c+.4);
+      }
+      ctx.fillStyle='#fb7185'; ctx.beginPath(); ctx.arc((state.food.x+.5)*c,(state.food.y+.5)*c,c*.34,0,Math.PI*2); ctx.fill();
+      function snake(p,color,head) {
+        p.segments.forEach((s,i)=>{
+          ctx.fillStyle=i===0?head:color;
+          ctx.globalAlpha=p.alive?1:.45;
+          drawRounded(s.x*c+2,s.y*c+2,c-4,c-4,i===0?c*.35:c*.25);
+        });
+        ctx.globalAlpha=1;
+      }
+      snake(state.p1,'#059669','#34d399'); snake(state.p2,'#0284c7','#38bdf8');
+      document.getElementById('score1').textContent=state.p1.score;
+      document.getElementById('score2').textContent=state.p2.score;
+    }
+
+    function broadcast() {
+      if (role==='host' && conn?.open) conn.send({type:'state',state});
+    }
+
+    function hostLoop(t) {
+      if (role==='host' && t-lastTick>=100) { tick(); lastTick=t; }
+      render(); requestAnimationFrame(hostLoop);
+    }
+
+    function hideLobby() {
+      document.getElementById('lobby').classList.add('hide');
+      document.getElementById('p1Controls').classList.toggle('show-control',role==='host');
+      document.getElementById('p2Controls').classList.toggle('show-control',role==='host'||role==='guest');
+    }
+
+    function setupConnection(c) {
+      conn=c;
+      c.on('open',()=>{
+        if(role==='host') {
+          state.started=true;
+          document.getElementById('status').textContent='ĐANG GIAO TRANH';
+          hideLobby();
+          c.send({type:'state',state});
+        } else {
+          document.getElementById('status').textContent='ĐÃ KẾT NỐI';
+          hideLobby();
+        }
+      });
+      c.on('data',data=>{
+        if(role==='host' && data.type==='direction') setDirection(data.player,data.dir);
+        if(role==='guest' && data.type==='state') Object.assign(state,data.state);
+      });
+      c.on('close',()=>{ document.getElementById('status').textContent='MẤT KẾT NỐI'; });
+    }
+
+    function createRoom() {
+      role='host';
+      peer=new Peer();
+      peer.on('open',id=>{
+        const url=new URL(location.href); url.searchParams.set('room',id);
+        const link=url.toString();
+        document.getElementById('roomLink').hidden=false;
+        document.getElementById('roomLink').value=link;
+        document.getElementById('copyBtn').hidden=false;
+        document.getElementById('lobbyText').textContent='Đã tạo phòng. Gửi link này cho người thứ hai.';
+        document.getElementById('createBtn').hidden=true;
+        document.getElementById('status').textContent='ĐANG CHỜ NGƯỜI CHƠI 2...';
+      });
+      peer.on('connection',setupConnection);
+    }
+
+    function joinRoom(id) {
+      role='guest';
+      peer=new Peer();
+      peer.on('open',()=>setupConnection(peer.connect(id,{reliable:true}));
+    }
+
+    document.getElementById('createBtn').onclick=createRoom;
+    document.getElementById('copyBtn').onclick=async()=>{
+      const input=document.getElementById('roomLink');
+      await navigator.clipboard.writeText(input.value); 
+      document.getElementById('copyBtn').textContent='Đã sao chép';
+    };
+    document.querySelectorAll('[data-dir]').forEach(btn=>{
+      btn.addEventListener('pointerdown',e=>{e.preventDefault();setDirection(+btn.dataset.player,btn.dataset.dir);});
+    });
+    addEventListener('keydown',e=>{
+      const map={w:'UP',s:'DOWN',a:'LEFT',d:'RIGHT',ArrowUp:'UP',ArrowDown:'DOWN',ArrowLeft:'LEFT',ArrowRight:'RIGHT'};
+      if(map[e.key]) {
+        e.preventDefault();
+        if(e.key.startsWith('Arrow')) setDirection(2,map[e.key]);
+        else setDirection(role==='guest'?2:1,map[e.key]);
+      }
+    });
+    addEventListener('resize',resize);
+
+    resize();
+    randomFood();
+    requestAnimationFrame(hostLoop);
+    const room=new URL(location.href).searchParams.get('room');
+    if(room) joinRoom(room);
   </script>
 </body>
 </html>
