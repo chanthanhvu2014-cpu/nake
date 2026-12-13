@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <link rel="icon" href="data:,">
   <title>Ran San Moi 2 nguoi</title>
+  <script src="/vendor/peerjs/peerjs.min.js"></script>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
@@ -35,14 +36,22 @@
       background: rgba(2,6,23,.92); padding: 16px;
     }
     #lobby.hide { display: none; }
-    .lobby-card { width: min(440px, 100%); text-align: center; border: 1px solid #334155; background: #0f172a; border-radius: 18px; padding: 20px; }
+    .lobby-card { width: min(520px, 100%); max-height: 90vh; overflow-y: auto; text-align: center; border: 1px solid #334155; background: #0f172a; border-radius: 18px; padding: 20px; }
     h1 { margin: 0 0 8px; } .muted { color: #94a3b8; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     .actions button, .copy {
       flex: 1; min-height: 44px; border: 0; border-radius: 10px; font-weight: 800; cursor: pointer;
     }
-    #createBtn { background: #34d399; color: #052e16; } #copyBtn { background: #38bdf8; color: #082f49; }
-    #roomLink { width: 100%; margin-top: 12px; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #020617; color: #cbd5e1; }
+    .primary { background: #34d399; color: #052e16; }
+    .secondary { background: #334155; color: #e2e8f0; }
+    #playerName { width: 100%; margin-top: 14px; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #020617; color: #e2e8f0; }
+    #playerList { display: grid; gap: 8px; margin-top: 12px; text-align: left; }
+    .player-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #334155; border-radius: 10px; background: #111c2f; }
+    .player-row button, .invite-actions button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; background: #38bdf8; color: #082f49; }
+    #inviteBox { display: none; margin-top: 14px; padding: 12px; border: 1px solid #fbbf24; border-radius: 10px; background: #422006; }
+    .invite-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .invite-actions button:last-child { background: #475569; color: #f8fafc; }
+    #refreshBtn { margin-top: 12px; width: 100%; min-height: 40px; border: 1px solid #475569; border-radius: 8px; background: #1e293b; color: #e2e8f0; font-weight: 700; }
     @media (max-width: 700px) {
       .top { grid-template-columns: 1fr 1fr; } #status { grid-column: 1 / -1; grid-row: 1; }
       .p1, .p2 { grid-row: 2; } .app { padding: 6px; } #canvas { width: min(96vw, calc(100vh - 220px)); height: min(96vw, calc(100vh - 220px)); }
@@ -53,20 +62,26 @@
   <div id="lobby">
     <div class="lobby-card">
       <h1>Rắn săn mồi 2 người</h1>
-      <p id="lobbyText" class="muted">Tạo phòng, gửi link cho người thứ hai.</p>
-      <input id="roomLink" readonly hidden>
-      <div class="actions">
-        <button id="createBtn">Tạo phòng</button>
-        <button id="copyBtn" hidden>Sao chép link</button>
+      <p id="lobbyText" class="muted">Đang kết nối...</p>
+      <input id="playerName" maxlength="24" autocomplete="nickname" placeholder="Tên hiển thị">
+      <div class="actions"><button id="saveNameBtn" class="primary">Lưu tên</button></div>
+      <div id="inviteBox">
+        <div id="inviteText"></div>
+        <div class="invite-actions">
+          <button id="acceptInviteBtn">Chấp nhận</button>
+          <button id="declineInviteBtn">Từ chối</button>
+        </div>
       </div>
+      <div id="playerList"></div>
+      <button id="refreshBtn" type="button">Làm mới danh sách</button>
     </div>
   </div>
 
   <div class="app">
     <header class="top">
-      <div class="card p1"><div class="name">NGƯỜI CHƠI 1 • Xanh ngọc</div><div id="score1" class="score">0</div></div>
+      <div class="card p1"><div id="p1Name" class="name">NGƯỜI CHƠI 1 • Xanh ngọc</div><div id="score1" class="score">0</div></div>
       <div id="status" class="card">ĐANG CHỜ NGƯỜI CHƠI 2...</div>
-      <div class="card p2"><div class="name">NGƯỜI CHƠI 2 • Xanh dương</div><div id="score2" class="score">0</div></div>
+      <div class="card p2"><div id="p2Name" class="name">NGƯỜI CHƠI 2 • Xanh dương</div><div id="score2" class="score">0</div></div>
     </header>
     <main class="arena"><canvas id="canvas"></canvas></main>
     <footer class="controls">
@@ -94,6 +109,14 @@
     let role = null;
     let peer = null;
     let conn = null;
+    let myPeerId = null;
+    let playerName = localStorage.getItem('snake-player-name') || `Người chơi ${Math.random().toString(36).slice(2, 6)}`;
+    let pendingInvite = null;
+    let pendingTarget = null;
+    let inviterName = '';
+    let inviteTimeout = null;
+    let refreshTimer = null;
+    let presenceTimer = null;
     let lastTick = 0;
 
     const state = {
@@ -131,7 +154,7 @@
       const planned = p.next || p.dir;
       if (dir === planned || opposite[planned] === dir) return;
       p.next = dir;
-      if (role === 'guest' && conn?.open) conn.send({type:'direction',player,dir});
+      if (role === 'guest' && conn?.open) conn.send({type:'direction',dir});
     }
 
     function move(p, player) {
@@ -207,104 +230,222 @@
 
     function hideLobby() {
       document.getElementById('lobby').classList.add('hide');
+      clearInterval(refreshTimer);
       document.getElementById('p1Controls').classList.toggle('show-control',role==='host');
-      document.getElementById('p2Controls').classList.toggle('show-control',role==='host'||role==='guest');
+      document.getElementById('p2Controls').classList.toggle('show-control',role==='guest');
     }
 
-    function setupConnection(c) {
-      conn=c;
-      c.on('open',()=>{
-        if(role==='host') {
-          state.started=true;
-          document.getElementById('status').textContent='ĐANG GIAO TRANH';
-          hideLobby();
-          c.send({type:'state',state});
-        } else {
-          document.getElementById('status').textContent='ĐÃ KẾT NỐI';
-          hideLobby();
+    function connectPeer() {
+      if (!window.Peer) {
+        document.getElementById('lobbyText').textContent='Không tải được thư viện WebRTC của trò chơi.';
+        return;
+      }
+      const options = {
+        host: location.hostname,
+        port: location.port || (location.protocol === 'https:' ? 443 : 80),
+        path: '/peerjs',
+        secure: location.protocol === 'https:',
+        key: 'peerjs'
+      };
+      peer=new Peer(options);
+      peer.on('open',id=>{
+        myPeerId=id;
+        document.getElementById('lobbyText').textContent='Đang tìm người chơi online...';
+        setPresence('available');
+        refreshPlayers();
+        refreshTimer=setInterval(refreshPlayers,5000);
+        presenceTimer=setInterval(()=>setPresence(role ? 'busy' : 'available'),5000);
+      });
+      peer.on('error',error=>{
+        document.getElementById('lobbyText').textContent=`Mất kết nối máy chủ: ${error.message}`;
+      });
+      peer.on('connection',handleIncomingConnection);
+    }
+
+    async function setPresence(status) {
+      if (!myPeerId) return;
+      try {
+        const response=await fetch('/api/presence',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({peerId:myPeerId,name:playerName,status})
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      } catch (error) {
+        document.getElementById('lobbyText').textContent=`Không cập nhật được trạng thái online: ${error.message}`;
+      }
+    }
+
+    async function refreshPlayers() {
+      const list=document.getElementById('playerList');
+      try {
+        const response=await fetch('/api/players');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const players=await response.json();
+        list.replaceChildren();
+        const available=players.filter(p=>p.peerId!==myPeerId && p.status==='available');
+        if (!available.length) {
+          list.textContent='Chưa có người chơi nào đang online.';
+          return;
+        }
+        for (const player of available) {
+          const row=document.createElement('div');
+          row.className='player-row';
+          const name=document.createElement('span');
+          name.textContent=player.name;
+          const button=document.createElement('button');
+          button.type='button';
+          button.textContent='Mời chơi';
+          button.addEventListener('click',()=>invitePlayer(player));
+          row.append(name,button);
+          list.append(row);
+        }
+      } catch (error) {
+        list.textContent='Không tải được danh sách người chơi.';
+        document.getElementById('lobbyText').textContent=`Lỗi kết nối máy chủ: ${error.message}`;
+      }
+    }
+
+    function showIncomingInvite(name) {
+      document.getElementById('inviteText').textContent=`${name} mời bạn vào trận.`;
+      document.getElementById('inviteBox').style.display='block';
+    }
+
+    function beginMatchAsHost() {
+      role='host';
+      state.started=true;
+      state.gameOver=false;
+      state.p1.alive=true;
+      state.p2.alive=true;
+      document.getElementById('p1Name').textContent=`${playerName} • Rắn 1`;
+      document.getElementById('p2Name').textContent=`${pendingTarget?.name || 'Đối thủ'} • Rắn 2`;
+      document.getElementById('status').textContent='ĐANG GIAO TRANH';
+      hideLobby();
+      broadcast();
+    }
+
+    function beginMatchAsGuest(data) {
+      role='guest';
+      Object.assign(state,data.state);
+      document.getElementById('p1Name').textContent=`${data.name || 'Đối thủ'} • Rắn 1`;
+      document.getElementById('p2Name').textContent=`${playerName} • Rắn 2`;
+      document.getElementById('status').textContent='ĐANG GIAO TRANH';
+      hideLobby();
+    }
+
+    function handleIncomingConnection(c) {
+      c.on('data',data=>{
+        if (data.type==='invite') {
+          if (state.started || role || pendingInvite) {
+            c.send({type:'declined',reason:'Người chơi đang bận.'});
+            c.close();
+            return;
+          }
+          pendingInvite=c;
+          document.getElementById('inviteBox').dataset.name=data.name || 'Người chơi';
+          showIncomingInvite(data.name || 'Người chơi');
+        } else if (data.type==='accepted' && role==='host') {
+          clearTimeout(inviteTimeout);
+          beginMatchAsHost();
+        } else if (data.type==='declined' && role==='host') {
+          clearTimeout(inviteTimeout);
+          document.getElementById('lobbyText').textContent=`Lời mời bị từ chối${data.reason ? `: ${data.reason}` : '.'}`;
+          role=null; conn=null; pendingTarget=null;
+          c.close();
+          setPresence('available'); refreshPlayers();
+        } else if (data.type==='direction' && role==='host') {
+          setDirection(2,data.dir);
+        } else if (data.type==='state' && role==='guest') {
+          if (data.state.started && !state.started) {
+            beginMatchAsGuest({state:data.state,name:inviterName});
+          } else {
+            Object.assign(state,data.state);
+            if (state.gameOver) {
+              document.getElementById('status').textContent=state.winner===0?'HÒA!':`NGƯỜI CHƠI ${state.winner} THẮNG!`;
+            }
+          }
         }
       });
-      c.on('data',data=>{
-        if(role==='host' && data.type==='direction') setDirection(data.player,data.dir);
-        if(role==='guest' && data.type==='state') Object.assign(state,data.state);
-      });
-      c.on('close',()=>{ document.getElementById('status').textContent='MẤT KẾT NỐI'; });
-    }
-
-    function loadPeerJs() {
-      if (window.Peer) return Promise.resolve();
-      const sources = [
-        'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
-        'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'
-      ];
-      return new Promise((resolve, reject) => {
-        const tryNext = () => {
-          if (window.Peer) return resolve();
-          const source = sources.shift();
-          if (!source) return reject(new Error('Không tải được thư viện kết nối. Hãy thử mở lại trang.'));
-          const script = document.createElement('script');
-          script.src = source;
-          script.onload = () => window.Peer ? resolve() : tryNext();
-          script.onerror = tryNext;
-          document.head.appendChild(script);
-        };
-        tryNext();
+      c.on('close',()=>{
+        if (conn===c && !state.gameOver && (state.started || role==='guest')) {
+          document.getElementById('status').textContent='ĐỐI THỦ ĐÃ MẤT KẾT NỐI';
+          state.started=false;
+          setPresence('available');
+          setTimeout(()=>location.reload(),1500);
+        } else if (conn===c && role==='host') {
+          clearTimeout(inviteTimeout);
+          conn=null; role=null; pendingTarget=null;
+          setPresence('available');
+          document.getElementById('lobbyText').textContent='Lời mời đã kết thúc. Bạn vẫn đang online.';
+        }
+        if (pendingInvite===c) {
+          pendingInvite=null;
+          document.getElementById('inviteBox').style.display='none';
+        }
       });
     }
 
-    async function createRoom() {
+    function invitePlayer(player) {
+      if (!peer || conn) return;
+      pendingTarget=player;
       role='host';
-      const createBtn=document.getElementById('createBtn');
-      createBtn.disabled=true;
-      document.getElementById('lobbyText').textContent='Đang kết nối dịch vụ phòng...';
-      try {
-        await loadPeerJs();
-      } catch (error) {
-        createBtn.disabled=false;
-        document.getElementById('lobbyText').textContent=error.message;
-        return;
-      }
-      peer=new Peer();
-      peer.on('error',error=>{
-        createBtn.disabled=false;
-        document.getElementById('lobbyText').textContent=`Không tạo được phòng: ${error.message}`;
+      conn=peer.connect(player.peerId,{reliable:true});
+      document.getElementById('lobbyText').textContent=`Đang mời ${player.name}...`;
+      setPresence('busy');
+      conn.on('open',()=>conn.send({type:'invite',name:playerName}));
+      handleIncomingConnection(conn);
+      inviteTimeout=setTimeout(()=>{
+        if (role==='host' && !state.started && conn) {
+          conn.close();
+          conn=null; role=null; pendingTarget=null;
+          setPresence('available');
+          document.getElementById('lobbyText').textContent='Người chơi chưa phản hồi lời mời.';
+          refreshPlayers();
+        }
+      },25000);
+      conn.on('error',error=>{
+        clearTimeout(inviteTimeout);
+        document.getElementById('lobbyText').textContent=`Không gửi được lời mời: ${error.message}`;
+        role=null; conn=null; pendingTarget=null; setPresence('available');
       });
-      peer.on('open',id=>{
-        const url=new URL(location.href); url.searchParams.set('room',id);
-        const link=url.toString();
-        document.getElementById('roomLink').hidden=false;
-        document.getElementById('roomLink').value=link;
-        document.getElementById('copyBtn').hidden=false;
-        document.getElementById('lobbyText').textContent='Đã tạo phòng. Gửi link này cho người thứ hai.';
-        document.getElementById('createBtn').hidden=true;
-        document.getElementById('status').textContent='ĐANG CHỜ NGƯỜI CHƠI 2...';
-      });
-      peer.on('connection',setupConnection);
     }
 
-    async function joinRoom(id) {
+    document.getElementById('saveNameBtn').addEventListener('click',()=>{
+      const field=document.getElementById('playerName');
+      playerName=field.value.trim().slice(0,24) || playerName;
+      field.value=playerName;
+      localStorage.setItem('snake-player-name',playerName);
+      setPresence('available');
+      document.getElementById('lobbyText').textContent=`Bạn đang online với tên ${playerName}.`;
+      refreshPlayers();
+    });
+    document.getElementById('playerName').value=playerName;
+    document.getElementById('refreshBtn').addEventListener('click',refreshPlayers);
+    document.getElementById('acceptInviteBtn').addEventListener('click',()=>{
+      if (!pendingInvite) return;
+      conn=pendingInvite;
+      pendingInvite=null;
+      document.getElementById('inviteBox').style.display='none';
       role='guest';
-      try {
-        await loadPeerJs();
-      } catch (error) {
-        document.getElementById('lobbyText').textContent=error.message;
-        return;
+      const name=document.getElementById('inviteBox').dataset.name;
+      inviterName=name;
+      conn.send({type:'accepted'});
+      document.getElementById('lobbyText').textContent='Đã chấp nhận. Đang vào trận...';
+      document.getElementById('status').textContent='ĐANG KẾT NỐI...';
+      document.getElementById('p1Name').textContent=`${name} • Rắn 1`;
+      document.getElementById('p2Name').textContent=`${playerName} • Rắn 2`;
+      setPresence('busy');
+      hideLobby();
+    });
+    document.getElementById('declineInviteBtn').addEventListener('click',()=>{
+      if (pendingInvite) {
+        pendingInvite.send({type:'declined'});
+        pendingInvite.close();
       }
-      peer=new Peer();
-      peer.on('open',()=>{
-        setupConnection(peer.connect(id,{reliable:true}));
-      });
-      peer.on('error',error=>{
-        document.getElementById('lobbyText').textContent=`Không vào được phòng: ${error.message}`;
-      });
-    }
-
-    document.getElementById('createBtn').onclick=createRoom;
-    document.getElementById('copyBtn').onclick=async()=>{
-      const input=document.getElementById('roomLink');
-      await navigator.clipboard.writeText(input.value); 
-      document.getElementById('copyBtn').textContent='Đã sao chép';
-    };
+      pendingInvite=null;
+      document.getElementById('inviteBox').style.display='none';
+      refreshPlayers();
+    });
     document.querySelectorAll('[data-dir]').forEach(btn=>{
       btn.addEventListener('pointerdown',e=>{e.preventDefault();setDirection(+btn.dataset.player,btn.dataset.dir);});
     });
@@ -312,17 +453,21 @@
       const map={w:'UP',s:'DOWN',a:'LEFT',d:'RIGHT',ArrowUp:'UP',ArrowDown:'DOWN',ArrowLeft:'LEFT',ArrowRight:'RIGHT'};
       if(map[e.key]) {
         e.preventDefault();
-        if(e.key.startsWith('Arrow')) setDirection(2,map[e.key]);
-        else setDirection(role==='guest'?2:1,map[e.key]);
+        if(e.key.startsWith('Arrow') && role==='guest') setDirection(2,map[e.key]);
+        else if (!e.key.startsWith('Arrow') && role==='host') setDirection(1,map[e.key]);
       }
     });
     addEventListener('resize',resize);
+    addEventListener('pagehide',()=>{
+      if (myPeerId) navigator.sendBeacon(`/api/presence/${encodeURIComponent(myPeerId)}/leave`,new Blob([]));
+      clearInterval(refreshTimer);
+      clearInterval(presenceTimer);
+    });
 
     resize();
     randomFood();
     requestAnimationFrame(hostLoop);
-    const room=new URL(location.href).searchParams.get('room');
-    if(room) joinRoom(room);
+    connectPeer();
   </script>
 </body>
 </html>
